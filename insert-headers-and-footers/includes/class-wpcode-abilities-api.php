@@ -421,7 +421,7 @@ class WPCode_Abilities_API {
 		 *
 		 * @param bool $allowed Whether the user can manage options.
 		 */
-		return (bool) apply_filters( 'wpcode_abilities_admin_permission', current_user_can( 'manage_options' ) );
+		return (bool) apply_filters( 'wpcode_abilities_admin_permission', current_user_can( 'manage_options' ) && ! wpcode_is_multisite_restricted_user( get_current_user_id() ) );
 	}
 
 	// ========================================

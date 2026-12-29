@@ -294,6 +294,47 @@ class WPCode_Snippet {
 	}
 
 	/**
+	 * The code type slugs WPCode uses, keep in step with WPCode_Snippet_Execute::load_types().
+	 *
+	 * A fixed list rather than the executor's types, which leave out php and universal while PHP is disabled.
+	 *
+	 * @return string[]
+	 */
+	public static function get_type_slugs() {
+		return array( 'html', 'text', 'blocks', 'css', 'scss', 'js', 'php', 'universal' );
+	}
+
+	/**
+	 * Assign the term with exactly this slug, creating it when missing, or no term for an empty slug.
+	 *
+	 * WPCode reads the type and location from the term slug. A string passed to wp_set_post_terms() is
+	 * matched by name when no term has that slug, so a term named after one type but holding another
+	 * type's slug could capture the snippet. The term is assigned by its ID instead.
+	 *
+	 * @param string $slug     The exact term slug.
+	 * @param string $taxonomy The taxonomy.
+	 *
+	 * @return void
+	 */
+	protected function set_term_by_slug( $slug, $taxonomy ) {
+		$term_id = 0;
+		if ( '' !== $slug ) {
+			$term = get_term_by( 'slug', $slug, $taxonomy );
+			if ( ! $term ) {
+				// The slug argument keeps an existing term with this name from blocking the insert.
+				$created = wp_insert_term( $slug, $taxonomy, array( 'slug' => $slug ) );
+				// On an error look again by slug only: the error data can point at a term matched by name.
+				$term = is_wp_error( $created ) ? get_term_by( 'slug', $slug, $taxonomy ) : get_term( (int) $created['term_id'], $taxonomy );
+			}
+			if ( $term instanceof WP_Term && $slug === $term->slug ) {
+				$term_id = (int) $term->term_id;
+			}
+		}
+
+		wp_set_object_terms( $this->id, $term_id ? array( $term_id ) : array(), $taxonomy );
+	}
+
+	/**
 	 * Get the snippet location.
 	 *
 	 * @return string
@@ -557,14 +598,15 @@ class WPCode_Snippet {
 		$this->reset_last_error();
 
 		if ( isset( $this->code_type ) ) {
-			wp_set_post_terms( $this->id, $this->code_type, $this->code_type_taxonomy );
+			// Only an exact type key; anything else gets no type term, so it never runs.
+			$this->set_term_by_slug( in_array( $this->code_type, self::get_type_slugs(), true ) ? $this->code_type : '', $this->code_type_taxonomy );
 		}
 		if ( isset( $this->auto_insert ) ) {
 			// Save this value for reference, but we never query by it.
 			update_post_meta( $this->id, '_wpcode_auto_insert', $this->auto_insert );
 		}
 		if ( isset( $this->location ) && 1 === $this->auto_insert ) {
-			wp_set_post_terms( $this->id, $this->location, $this->location_taxonomy );
+			$this->set_term_by_slug( is_string( $this->location ) ? sanitize_title( $this->location ) : '', $this->location_taxonomy );
 		} elseif ( isset( $this->auto_insert ) ) {
 			// If auto insert is disabled we just empty the taxonomy.
 			wp_set_post_terms( $this->id, array(), $this->location_taxonomy );

@@ -572,6 +572,8 @@ class WPCode_Admin_Page_Snippet_Manager extends WPCode_Admin_Page {
 				'wpcode_snippet_text',
 				array(
 					'wpautop'        => false,
+					// No name, so the browser never posts this copy of the code; firewalls scan every field.
+					'textarea_name'  => '',
 					'default_editor' => 'tinymce',
 					'tinymce'        => array(
 						'height' => 330,
@@ -1429,6 +1431,11 @@ class WPCode_Admin_Page_Snippet_Manager extends WPCode_Admin_Page {
 		}
 		$code_type    = isset( $_POST['wpcode_snippet_type'] ) ? sanitize_text_field( wp_unslash( $_POST['wpcode_snippet_type'] ) ) : 'html';
 		$snippet_code = isset( $_POST['wpcode_snippet_code'] ) ? $_POST['wpcode_snippet_code'] : '';  // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+		// Only a WPCode type, so the access check and the stored type term read the same string.
+		if ( ! in_array( $code_type, WPCode_Snippet::get_type_slugs(), true ) ) {
+			wp_die( esc_html__( 'Sorry, this snippet type is not supported.', 'insert-headers-and-footers' ), '', array( 'response' => 403 ) );
+		}
 
 		// Bind the submitted code type to the user's tier and require object-level edit on an existing snippet.
 		$submitted_id = empty( $_REQUEST['id'] ) ? 0 : absint( $_REQUEST['id'] );

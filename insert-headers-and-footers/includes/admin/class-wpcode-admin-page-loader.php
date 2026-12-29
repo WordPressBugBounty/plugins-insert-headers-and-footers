@@ -162,9 +162,15 @@ class WPCode_Admin_Page_Loader {
 	/**
 	 * Handler for registering the admin menu & loading pages.
 	 *
+	 * Users the multisite gate denies get no WPCode menu or pages, so their direct URLs are refused.
+	 *
 	 * @return void
 	 */
 	public function register_admin_menu() {
+		if ( wpcode_is_multisite_restricted_user( get_current_user_id() ) ) {
+			return;
+		}
+
 		if ( ! $this->is_headers_footers_mode() ) {
 			$this->add_main_menu_item();
 		}

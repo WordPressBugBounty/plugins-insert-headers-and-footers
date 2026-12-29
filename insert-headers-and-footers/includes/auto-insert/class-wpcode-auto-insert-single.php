@@ -15,6 +15,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WPCode_Auto_Insert_Single extends WPCode_Auto_Insert_Type {
 
 	/**
+	 * Pattern for the markers get_content_output() adds, as they appear in content.
+	 *
+	 * @var string
+	 */
+	const MARKER_PATTERN = '<!-- wpcode-snippet-n?\d+-\d+-[a-z_]+(?:-\d+)? -->';
+
+	/**
 	 * The type unique name (slug).
 	 *
 	 * @var string
@@ -115,6 +122,7 @@ class WPCode_Auto_Insert_Single extends WPCode_Auto_Insert_Type {
 		add_filter( 'the_content', array( $this, 'insert_before_content' ) );
 		add_filter( 'the_content', array( $this, 'insert_after_content' ) );
 		add_filter( 'the_content', array( $this, 'insert_after_before_paragraph' ) );
+		add_filter( 'the_content', array( $this, 'unwrap_content_markers' ), 11 );
 	}
 
 	/**
@@ -167,7 +175,7 @@ class WPCode_Auto_Insert_Single extends WPCode_Auto_Insert_Type {
 	public function insert_after_content( $content ) {
 		$snippets = $this->get_snippets_for_location( 'after_content' );
 		foreach ( $snippets as $snippet ) {
-			$content .= wpcode()->execute->get_snippet_output( $snippet );
+			$content .= $this->get_content_output( $snippet, $content, 'after_content' );
 		}
 
 		return $content;
@@ -183,7 +191,7 @@ class WPCode_Auto_Insert_Single extends WPCode_Auto_Insert_Type {
 	public function insert_after_post( $content ) {
 		$snippets = $this->get_snippets_for_location( 'after_post' );
 		foreach ( $snippets as $snippet ) {
-			$content .= wpcode()->execute->get_snippet_output( $snippet );
+			$content .= $this->get_content_output( $snippet, $content, 'after_post' );
 		}
 
 		return $content;
@@ -200,7 +208,7 @@ class WPCode_Auto_Insert_Single extends WPCode_Auto_Insert_Type {
 		$snippets        = $this->get_snippets_for_location( 'before_content' );
 		$snippets_output = '';
 		foreach ( $snippets as $snippet ) {
-			$snippets_output .= wpcode()->execute->get_snippet_output( $snippet );
+			$snippets_output .= $this->get_content_output( $snippet, $content, 'before_content' );
 		}
 
 		return $snippets_output . $content;
@@ -219,7 +227,7 @@ class WPCode_Auto_Insert_Single extends WPCode_Auto_Insert_Type {
 		foreach ( $snippets as $snippet ) {
 			$auto_insert_number = $snippet->get_auto_insert_number();
 			$auto_insert_number = empty( $auto_insert_number ) ? 1 : absint( $auto_insert_number );
-			$snippet_output     = wpcode()->execute->get_snippet_output( $snippet );
+			$snippet_output     = $this->get_content_output( $snippet, $content, 'before_paragraph-' . $auto_insert_number );
 			$content            = $this->insert_between_paragraphs( $snippet_output, $auto_insert_number, $content, 'before' );
 		}
 
@@ -227,13 +235,97 @@ class WPCode_Auto_Insert_Single extends WPCode_Auto_Insert_Type {
 		foreach ( $snippets as $snippet ) {
 			$auto_insert_number = $snippet->get_auto_insert_number();
 			$auto_insert_number = empty( $auto_insert_number ) ? 1 : absint( $auto_insert_number );
-			$snippet_output     = wpcode()->execute->get_snippet_output( $snippet );
+			$snippet_output     = $this->get_content_output( $snippet, $content, 'after_paragraph-' . $auto_insert_number );
 			$content            = $this->insert_between_paragraphs( $snippet_output, $auto_insert_number, $content, 'after' );
 		}
 
 		return $content;
 	}
 
+	/**
+	 * Remove the paragraph wrapping and line breaks wpautop() adds around snippet markers.
+	 *
+	 * Runs at priority 11, after wpautop() in either of its priority 10 positions: block content
+	 * moves it after the insert callbacks. On a repeat pass, a marker-only paragraph would add an
+	 * empty line, and so would the line break wpautop() makes from output that starts with one:
+	 * wpautop() drops a <br /> right after an opening <p> itself, but the marker sits between them.
+	 *
+	 * @param string $content The post content.
+	 *
+	 * @return string
+	 */
+	public function unwrap_content_markers( $content ) {
+		if ( false === strpos( $content, '<!-- wpcode-snippet-' ) ) {
+			return $content;
+		}
+
+		$markers   = '((?:\s*' . self::MARKER_PATTERN . ')+)';
+		$unwrapped = preg_replace(
+			array(
+				'#<p>' . $markers . '\s*</p>#',
+				// Also drops wpautop()'s own <br /> when the output starts with a newline and then a <br />.
+				'#<p>' . $markers . '\s*(?:<br />\n(?=<br />))?<br\s*/?>\s*#',
+			),
+			array( '$1', '<p>$1' ),
+			$content
+		);
+
+		return null === $unwrapped ? $content : $unwrapped;
+	}
+
+	/**
+	 * Replace snippet markers with spaces of the same length.
+	 *
+	 * For code that counts words in the content, like the Pro word count locations: the counts and
+	 * offsets match the content without markers, and stay valid for the content with them.
+	 *
+	 * @param string $content The post content.
+	 *
+	 * @return string
+	 */
+	public static function mask_content_markers( $content ) {
+		if ( false === strpos( $content, '<!-- wpcode-snippet-' ) ) {
+			return $content;
+		}
+
+		$masked = preg_replace_callback(
+			'#' . self::MARKER_PATTERN . '#',
+			function ( $marker ) {
+				return str_repeat( ' ', strlen( $marker[0] ) );
+			},
+			$content
+		);
+
+		return null === $masked ? $content : $masked;
+	}
+
+	/**
+	 * Get a snippet's output to insert in the post content, with a marker for the snippet, post and slot.
+	 *
+	 * Some plugins run the_content again on content that already went through it, LearnDash
+	 * lesson pages for example. Content that already has the marker gets an empty string, so the
+	 * snippet is shown once and not executed again for it. The slot keeps a snippet the post adds in
+	 * a second place, like the metabox does for another paragraph number, from being taken for a repeat.
+	 *
+	 * @param WPCode_Snippet $snippet The snippet to insert.
+	 * @param string         $content The content the output will be added to.
+	 * @param string         $slot    The location, with the paragraph number for paragraph locations.
+	 *
+	 * @return string
+	 */
+	private function get_content_output( $snippet, $content, $slot ) {
+		// The marker must not start with "wp:", which the block parser reads as a block.
+		// Network snippet IDs come from the main site, so they get a prefix to not match a site snippet's ID.
+		$id     = ( 'wpcode_mu_snippet' === $snippet->post_type ? 'n' : '' ) . $snippet->get_id();
+		$marker = '<!-- wpcode-snippet-' . $id . '-' . (int) get_the_ID() . '-' . $slot . ' -->';
+		if ( false !== strpos( $content, $marker ) ) {
+			return '';
+		}
+
+		$output = (string) wpcode()->execute->get_snippet_output( $snippet );
+
+		return '' === $output ? '' : $marker . $output;
+	}
 
 	/**
 	 * Insert snippet code before or after paragraphs in a post.

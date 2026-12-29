@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WPCode Lite
  * Plugin URI: https://www.wpcode.com/
- * Version: 2.4.3
+ * Version: 2.4.4
  * Requires at least: 5.0
  * Requires PHP: 7.0
  * Tested up to: 7.2
@@ -340,6 +340,8 @@ class WPCode {
 		require_once WPCODE_PLUGIN_PATH . 'includes/compat.php';
 		// Register code snippets post type.
 		require_once WPCODE_PLUGIN_PATH . 'includes/post-type.php';
+		// One-time restore of tampered snippet terms.
+		require_once WPCODE_PLUGIN_PATH . 'includes/snippet-terms.php';
 		// The snippet class.
 		require_once WPCODE_PLUGIN_PATH . 'includes/class-wpcode-snippet.php';
 		// Auto-insert options.
@@ -360,6 +362,8 @@ class WPCode {
 		require_once WPCODE_PLUGIN_PATH . 'includes/class-wpcode-capabilities.php';
 		// Map capabilities for backwards compatibility.
 		require_once WPCODE_PLUGIN_PATH . 'includes/capabilities.php';
+		// Multisite gate for sub-site users.
+		require_once WPCODE_PLUGIN_PATH . 'includes/multisite-access.php';
 		// Install routines.
 		require_once WPCODE_PLUGIN_PATH . 'includes/class-wpcode-install.php';
 		// Logging class.

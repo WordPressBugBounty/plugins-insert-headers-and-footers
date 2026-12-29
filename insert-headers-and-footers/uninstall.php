@@ -37,6 +37,8 @@ delete_option( 'wpcode_send_usage_last_run' );
 delete_option( 'wpcode_revisions_cleanup' );
 delete_option( 'wpcode_revisions_cache_salt' );
 delete_option( 'wpcode_usage_tracking_config' );
+delete_option( 'wpcode_restore_snippet_terms' );
+delete_site_option( 'wpcode_mu_rebuild_snippet_cache' );
 
 // Let's see if the uninstall_data option is set.
 $settings = get_option( 'wpcode_settings', array() );

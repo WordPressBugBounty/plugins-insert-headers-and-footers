@@ -4,7 +4,7 @@ Tags: code, css, php, header, code snippets
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 2.4.3
+Stable tag: 2.4.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -231,6 +231,13 @@ WPCode comes with a ready-made code snippets library that allows you to replace 
 ... and basically any plugin that adds a functionality which can be added via custom code snippets.
 
 == Changelog ==
+
+= 2.4.4 =
+* Fix: On multisite, only super admins and users with unfiltered HTML can use WPCode (filter: wpcode_multisite_allow_site_admins).
+* Fix: Renamed or imported WPCode terms could change a snippet's type. Changed terms are restored on update, or their snippets set to draft for review.
+* Fix: Firewalls like Wordfence could block snippet saves.
+* Fix: Text snippet edits could be lost if saved right away.
+* Fix: After Post, Content and Paragraph snippets could show twice on pages like LearnDash lessons.
 
 = 2.4.3 =
 * Fix: Toggling a snippet from an outdated snippets list could create a blank snippet or restore a trashed one.

@@ -16,6 +16,7 @@ add_action( 'wpcode_before_snippet_save', 'wpcode_maybe_remove_core_content_filt
 add_action( 'wpcode_snippet_after_update', 'wpcode_restore_core_content_filters' );
 add_filter( 'wp_import_post_data_raw', 'wpcode_prevent_wp_importer_import' );
 add_filter( 'wp_insert_post_empty_content', 'wpcode_block_unauthorized_snippet_writes', 10, 2 );
+add_filter( 'wp_insert_term_data', 'wpcode_snippet_term_name_from_slug', 10, 2 );
 
 /**
  * Register the post type for snippets.
@@ -75,25 +76,48 @@ function wpcode_block_unauthorized_snippet_writes( $maybe_empty, $postarr ) {
 }
 
 /**
+ * Store every new snippet type and location term with its name equal to its slug.
+ *
+ * wp_insert_term() checks no capabilities, so an importer or another plugin could add a term named
+ * after one type with another type's slug. WPCode always creates these terms with name equal to slug,
+ * so the name is set from the slug. Updates are left alone: the one-time term restore relies on them.
+ *
+ * @param array  $data     Term data to be inserted: name, slug and term_group.
+ * @param string $taxonomy Taxonomy slug.
+ *
+ * @return array
+ */
+function wpcode_snippet_term_name_from_slug( $data, $taxonomy ) {
+	if ( in_array( $taxonomy, array( 'wpcode_type', 'wpcode_location' ), true ) && isset( $data['slug'] ) && '' !== $data['slug'] ) {
+		$data['name'] = $data['slug'];
+	}
+
+	return $data;
+}
+
+/**
  * Register the custom taxonomies used for snippets.
+ *
+ * Nobody gets the type and location term capabilities, not even super admins: WPCode reads a snippet's
+ * type and location from the term slug, and assigns them itself by exact slug (WPCode_Snippet::save()).
+ * Tags do not change how a snippet runs and keep the default capabilities, which the editor's tag search
+ * needs.
  *
  * @return void
  */
 function wpcode_register_taxonomies() {
-	register_taxonomy(
-		'wpcode_type',
-		'wpcode',
-		array(
-			'public' => false,
-		)
+	$locked = array(
+		'public'       => false,
+		'capabilities' => array(
+			'manage_terms' => 'do_not_allow',
+			'edit_terms'   => 'do_not_allow',
+			'delete_terms' => 'do_not_allow',
+			'assign_terms' => 'do_not_allow',
+		),
 	);
-	register_taxonomy(
-		'wpcode_location',
-		'wpcode',
-		array(
-			'public' => false,
-		)
-	);
+
+	register_taxonomy( 'wpcode_type', 'wpcode', $locked );
+	register_taxonomy( 'wpcode_location', 'wpcode', $locked );
 	register_taxonomy(
 		'wpcode_tags',
 		'wpcode',

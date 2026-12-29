@@ -467,8 +467,8 @@ class WPCode_Library_Auth {
 	}
 
 	/**
-	 * Whether this connection authorizes deploys with a passkey assertion
-	 * rather than the legacy HMAC secret.
+	 * Whether this connection authorizes deploys with a passkey assertion, the
+	 * only kind of deploy this site accepts.
 	 *
 	 * @return bool
 	 */
@@ -594,22 +594,5 @@ class WPCode_Library_Auth {
 
 		// Keep the in-memory copy in sync for the rest of the request.
 		$this->auth_data = $data;
-	}
-
-	/**
-	 * Use the API key saved in the db to sign a value, used for authenticating requests from the library to the plugin.
-	 *
-	 * @param string $string The string to sign.
-	 *
-	 * @return string
-	 */
-	public function sign( $string ) {
-		$api_key = $this->get_webhook_secret();
-
-		if ( empty( $api_key ) ) {
-			return false;
-		}
-
-		return hash_hmac( 'sha256', (string) $string, $api_key );
 	}
 }
